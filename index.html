@@ -679,9 +679,9 @@ function btrEsc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt
 function btrStartGame(){document.getElementById('releaseMenu').style.display='none';document.getElementById('hud').style.display='block';document.getElementById('menu').style.display='flex';document.getElementById('bar').style.display='flex';document.getElementById('evb').style.display='block';if(matchMedia('(pointer:coarse)').matches){document.getElementById('stick').style.display='block';document.getElementById('tb').style.display='block'}}
 function btrMakePeer(id,name){
  const g=new THREE.Group(),cloth=new THREE.MeshStandardMaterial({color:0x59b9df,roughness:.8}),skin=new THREE.MeshStandardMaterial({color:0xe5b99c}),dark=new THREE.MeshStandardMaterial({color:0x26364b,roughness:.9});
- const body=new THREE.Mesh(new THREE.CapsuleGeometry(.25,.65,4,8),cloth);body.position.y=1.05;g.add(body);
+ const body=new THREE.Mesh(new THREE.CylinderGeometry(.25,.25,1.15,12),cloth);body.position.y=1.05;g.add(body);
  const head=new THREE.Mesh(new THREE.SphereGeometry(.24,14,12),skin);head.position.y=1.72;g.add(head);
- const armGeo=new THREE.CapsuleGeometry(.075,.48,3,6),legGeo=new THREE.CapsuleGeometry(.09,.55,3,6);
+ const armGeo=new THREE.CylinderGeometry(.075,.075,.58,8),legGeo=new THREE.CylinderGeometry(.09,.09,.65,8);
  const armL=new THREE.Mesh(armGeo,cloth),armR=new THREE.Mesh(armGeo,cloth),legL=new THREE.Mesh(legGeo,dark),legR=new THREE.Mesh(legGeo,dark);
  armL.position.set(-.34,1.12,0);armR.position.set(.34,1.12,0);legL.position.set(-.14,.42,0);legR.position.set(.14,.42,0);
  for(const m of [armL,armR,legL,legR])g.add(m);
@@ -816,6 +816,7 @@ if(musicFile)musicFile.addEventListener('change',()=>{
  BTRDanceObjectURL=URL.createObjectURL(f);BTRDanceAudio.src=BTRDanceObjectURL;BTRDanceCustom=true;BTRDanceAudio.load();msg('Музыка выбрана: '+f.name.slice(0,38));
 });
 const BTRDanceMusic={play(){try{BTRDanceAudio.currentTime=0;const p=BTRDanceAudio.play();if(p&&p.catch)p.catch(()=>msg('Браузер заблокировал звук. Разреши воспроизведение аудио для этой страницы.'));}catch(e){msg('Не удалось запустить аудио.');}},stop(){try{BTRDanceAudio.pause();BTRDanceAudio.currentTime=0;}catch(e){}},pick(){msg('Музыка уже встроена в игру.');},label(){return 'Встроенный трек · assets/plague-dance.wav';}};
+window.BTRDanceAudio=BTRDanceAudio;
 window.BTRDanceMusic=BTRDanceMusic;
 
 // Event economy: at most two knockout credits per event, including drone takedowns.
