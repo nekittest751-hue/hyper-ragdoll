@@ -499,9 +499,9 @@ const ray=new THREE.Raycaster;
 const aim=()=>{scene.updateMatrixWorld();ray.setFromCamera({x:0,y:0},cam);return ray.intersectObjects(solid)[0]};
 function fire(){if($('win').style.display=='block'||cool>0||rel>0||car)return;if(wi==0&&drag){drag=null;cool=.6;return}if(wi==2){cool=.8;return heal()}const w=W[wi];if(w.max){if(!S.ammo[wi])return reload();S.ammo[wi]--}cool=w.cd;kick=.08;beep(200+wi*180);const h=aim();if(!h||h.distance>(w.range||99))return;
 let c=10;for(const p of parts)if(p.t<=0&&c-->0){p.m.position.copy(h.point);p.v.set(Math.random()-.5,Math.random(),Math.random()-.5).multiplyScalar(4);p.t=.5}
-const{n,z,cat,drone}=h.object.userData;if(drone){drone.hp-=w.pow;beep(400);if(drone.hp<=0){shatter(drone.g.position.clone(),drone.is?40:24);reroll(drone);drone.down=9;drone.dive=null;drone.g.position.y=-20;beep(70);if(ev&&!ev.free&&(ev.koGranted||0)<2){ev.koGranted=(ev.koGranted||0)+1;S.k++;save()}msg('Дрон сбит!')}return}if(cat){cat.on=false;cat.g.position.y=-10;beep(800);return}if(n&&!wi&&ev&&ev.t=='dance'&&awake(n)){n.cured=ev;say(n,'up');return}if(n&&!wi&&!awake(n)){drag=n;return}if(n)hit(n,z,w.pow*(1+(S.up.dmg||0)*.25));else{const b=boxes.find(b=>b.m===h.object);b&&b.v.addScaledVector(ray.ray.direction,w.pow*.3)}}
+const{n,z,cat,drone}=h.object.userData;if(drone){drone.hp-=w.pow;beep(400);if(drone.hp<=0){shatter(drone.g.position.clone(),drone.is?40:24);reroll(drone);drone.down=9;drone.dive=null;drone.g.position.y=-20;beep(70);if(ev&&!ev.free&&(ev.koGranted||0)<2){ev.koGranted=(ev.koGranted||0)+1;S.k++;save()}msg('Дрон сбит!')}return}if(cat){cat.on=false;cat.g.position.y=-10;beep(800);return}if(n&&!wi&&ev&&ev.t=='dance'&&awake(n)){if((n.rhythmProgress||0)<100){n.cured=ev;n.rhythmSaved=true;say(n,'up','Успел остановить танец!');msg(n.name+' спасён от танцевальной чумы.');}else{msg('Ритм 100%! Нужен сильный импульс или остановка подвижности.');}return}if(n&&!wi&&!awake(n)){drag=n;return}if(n)hit(n,z,w.pow*(1+(S.up.dmg||0)*.25));else{const b=boxes.find(b=>b.m===h.object);b&&b.v.addScaledVector(ray.ray.direction,w.pow*.3)}}
 function reload(){if(!rel&&W[wi].max&&S.ammo[wi]<W[wi].max){rel=1.2;beep(120)}}
-function heal(){if(!S.med)return;const h=aim(),n=h&&h.distance<4&&h.object.userData.n;if(!n&&hp>=100)return;S.med--;beep(600);if(n){const was=awake(n);if(n.blood<50){n.blood=cl(n.blood+35);msg(`Запас ресурса восстановлен: ${n.blood|0}%`)}else{n.blood=100;n.__koAwarded=false;n.hitZone=null;n.hitUntil=0;n.dmg={head:0,body:0,arm:0,leg:0,armUpper:0,armLower:0,hand:0,legUpper:0,legLower:0,foot:0};n.partMood=100;n.bandaged=false;prog('heal');if(ev)n.cured=ev; n.rel=S.rel[n.i]=cl(n.rel+15,-100);if(!was&&n.con>0){say(n,'up');n.t=2;n.act='гуляет'}}scan(n,'Стабилизация');}else hp=100;save()}
+function heal(){if(!S.med)return;const h=aim(),n=h&&h.distance<4&&h.object.userData.n;if(!n&&hp>=100)return;S.med--;beep(600);if(n){const was=awake(n);if(n.blood<50){n.blood=cl(n.blood+35);msg(`Запас ресурса восстановлен: ${n.blood|0}%`)}else{n.blood=100;n.__koAwarded=false;n.hitZone=null;n.hitUntil=0;n.dmg={head:0,body:0,arm:0,leg:0,armUpper:0,armLower:0,hand:0,legUpper:0,legLower:0,foot:0};n.partMood=100;n.bandaged=false;prog('heal');if(ev&&ev.t==='dance'&&(n.rhythmProgress||0)<100)n.cured=ev; n.rel=S.rel[n.i]=cl(n.rel+15,-100);if(!was&&n.con>0){say(n,'up');n.t=2;n.act='гуляет'}}scan(n,'Стабилизация');}else hp=100;save()}
 function open(h){const w=$('win');w.innerHTML=h+'<br><button data-a="close">Закрыть</button>';w.style.display='block';document.exitPointerLock&&document.exitPointerLock()}
 let sel=null,view='',cprTarget=null,cprProgress=0;
 const meter=(t,v,c)=>`<div>${t}: ${v|0}</div><div class="br"><i style="width:${cl(v)}%;background:${c}"></i></div>`;
@@ -1053,15 +1053,15 @@ update=function(n,dt,T){
  }
  btrBaseUpdate(n,dt,T);
  if(!awake(n)){
-  if(!n._respawnAt)n._respawnAt=performance.now()+10500;
-  const left=Math.max(0,Math.ceil((n._respawnAt-performance.now())/1000));n.el.textContent=`${n.name} · возвращение через ${left}с`;n.say=1;
+  if(!n._respawnAt)n._respawnAt=performance.now()+30000;
+  n.el.textContent=n.name;n.say=0;
  }else if(n._respawnAt)n._respawnAt=0;
 };
 function BTRRespawn(n){
  if(n.ride)off(n);if(drag===n)drag=null;
  n.blood=100;n.con=100;n.en=72;n.mood=Math.max(55,n.mood||55);n.pulse=76;n.partMood=100;
  n.dmg={head:0,body:0,arm:0,leg:0,armUpper:0,armLower:0,hand:0,legUpper:0,legLower:0,foot:0};
- n.rg=null;n.kv=null;n.hitZone=null;n.hitUntil=0;n.bandaged=false;n.cured=null;n.infected=false;n.infectTimer=0;n.__zTinted=false;n.__koAwarded=false;n._respawnAt=0;
+ n.rg=null;n.kv=null;n.hitZone=null;n.hitUntil=0;n.bandaged=false;n.cured=null;n.rhythmProgress=0;n.rhythmParticipant=false;n.rhythmSaved=false;n.infected=false;n.infectTimer=0;n.__zTinted=false;n.__koAwarded=false;n._respawnAt=0;
  if(n.fightState)BTRFinishFight(n.fightState);n.fightState=null;n.heldWasAwake=false;n.root.traverse(o=>{if(o.isMesh&&o.userData&&o.userData.btrOriginalMaterial){o.material=o.userData.btrOriginalMaterial;delete o.userData.btrOriginalMaterial;}});n.root.visible=true;n.root.position.copy(n.spawnPoint||new THREE.Vector3((n.i-3.5)*8,0,15));n.root.rotation.set(0,0,0);n.hips.position.set(0,1,0);n.hips.rotation.set(0,0,0);n.hips.quaternion.identity();
  n.arms.concat(n.legs).forEach(l=>l.forEach(j=>j.rotation.set(0,0,0)));n.act='гуляет';n.other=null;n.t=1;n.near=false;n.say=0;say(n,'up','Я снова в строю!');
 }
@@ -1283,19 +1283,90 @@ startSiren=function(t){
 };
 
 // Ensure the plague dance lasts exactly 183 seconds, with a partial, individual cast.
-function prepareDance(){if(!ev||ev.t!=='dance'||ev._btrDancePrepared)return;ev._btrDancePrepared=true;ev.left=183;ev.koGranted=0;let picked=[];
- for(const n of npcs){n.rhythmBpm=86+Math.floor(Math.random()*57);n.rhythmOffset=Math.random()*Math.PI*2;n.rhythmParticipant=awake(n)&&Math.random()<.58;n.rhythmEarlyAt=0;if(n.rhythmParticipant){picked.push(n);if(Math.random()<.30)n.rhythmEarlyAt=performance.now()+(32+Math.random()*115)*1000;}else{n.rhythmParticipant=false;}}
- if(picked.length<2){for(const n of npcs.filter(awake).slice(0,2)){n.rhythmParticipant=true;n.rhythmBpm=104+Math.floor(Math.random()*24);picked.push(n);}}
+function prepareDance(){
+ if(!ev||ev.t!=='dance'||ev._btrDancePrepared)return;
+ ev._btrDancePrepared=true;ev.left=183;ev.koGranted=0;ev.playerRhythm=0;ev._playerRhythmAt=performance.now();
+ let picked=[];
+ for(const n of npcs){
+  n.rhythmBpm=86+Math.floor(Math.random()*57);
+  n.rhythmOffset=Math.random()*Math.PI*2;
+  n.rhythmProgress=0;
+  n.rhythmParticipant=awake(n);
+  n.rhythmEarlyAt=0;
+  n.rhythmSaved=false;
+  if(n.rhythmParticipant)picked.push(n);
+ }
  ev.rhythmCount=picked.length;ev.rhythmPreparedAt=performance.now();
 }
 const earlierStart=start;
 start=function(t){earlierStart(t);if(ev){if(t==='dance')prepareDance();if(t==='nuke'){ev.left=54;ev.nukeAge=0;ev.nukeResolved=false;}if(t==='magnet'){ev.left=48;ev.magnetAge=0;}}};
 const earlierUpdate=update;
-update=function(n,dt,T){if(ev&&ev.t==='dance'){if(!ev._btrDancePrepared)prepareDance();if(!n.rhythmParticipant){const old=n.cured;n.cured=ev;const r=earlierUpdate(n,dt,T);n.cured=old;return r;}if(n.rhythmEarlyAt&&performance.now()>=n.rhythmEarlyAt&&awake(n)){n.rhythmEarlyAt=0;kill(n,new THREE.Vector3((Math.random()-.5)*5,4,(Math.random()-.5)*5));}const r=earlierUpdate(n,dt,T);if(ev&&ev.t==='dance'&&n.rhythmParticipant&&n.cured!==ev&&awake(n)){const phase=T*n.rhythmBpm*Math.PI/30+n.rhythmOffset,q=Math.sin(phase),wave=Math.sin(phase*.5);n.arms[0][0].rotation.z=-1.05-q*.68;n.arms[1][0].rotation.z=1.05+q*.68;n.arms[0][0].rotation.x=-.25+wave*.4;n.arms[1][0].rotation.x=-.25-wave*.4;n.hips.rotation.y=q*.38;n.hips.position.y=1+.07*Math.abs(q);n.legs[0][0].rotation.x=q*.42;n.legs[1][0].rotation.x=-q*.42;}return r;}return earlierUpdate(n,dt,T);};
+update=function(n,dt,T){
+ if(ev&&ev.t==='dance'&&n.rhythmParticipant&&awake(n)&&n.cured!==ev){
+  n.rhythmProgress=cl((n.rhythmProgress||0)+dt*(100/160),0,100);
+  const p=n.rhythmProgress,phase=T*n.rhythmBpm*Math.PI/30+n.rhythmOffset,q=Math.sin(phase),wave=Math.sin(phase*.5);
+  if(p<80){
+   const oldCured=n.cured;n.cured=ev;
+   const r=earlierUpdate(n,dt,T);
+   n.cured=oldCured;
+   if(p>=30){
+    n.arms[0][0].rotation.z=-.16-q*.16;n.arms[1][0].rotation.z=.16+q*.16;
+    n.arms[0][0].rotation.x=-.12+wave*.12;n.arms[1][0].rotation.x=-.12-wave*.12;
+    n.legs[0][0].rotation.x=q*.09;n.legs[1][0].rotation.x=-q*.09;
+    n.hips.position.y=1+.018*Math.abs(q);
+   }
+   if(n.el)n.el.textContent=n.name+' · '+Math.floor(p)+'%';
+   return r;
+  }
+  const r=earlierUpdate(n,dt,T);
+  if(ev&&ev.t==='dance'&&n.cured!==ev&&awake(n)){
+   const mini=p<100,amp=mini?.48:1;
+   n.arms[0][0].rotation.z=-(.72+q*.42)*amp;
+   n.arms[1][0].rotation.z=(.72-q*.42)*amp;
+   n.arms[0][0].rotation.x=-.3+wave*.25;
+   n.arms[1][0].rotation.x=-.3-wave*.25;
+   n.hips.rotation.y=q*(mini?.18:.38);
+   n.hips.position.y=1+(mini?.045:.09)*Math.abs(q);
+   n.legs[0][0].rotation.x=q*(mini?.22:.5);
+   n.legs[1][0].rotation.x=-q*(mini?.22:.5);
+   if(p>=100)n.act='танцует';
+  }
+  if(n.el)n.el.textContent=n.name+' · '+(p>=100?'ТАНЦОР':Math.floor(p)+'%');
+  return r;
+ }
+ return earlierUpdate(n,dt,T);
+};
 
-const rhythm=document.createElement('div');rhythm.id='btrRhythmScan';rhythm.innerHTML=`<div class="rh-title">${icon('scan',15)} RHYTHM SCAN · ACTIVE</div><div class="rh-name">Поиск сигнала…</div><div class="rh-bpm">— BPM</div><div class="rh-meter"><i></i></div>`;document.body.append(rhythm);
+// At 100%, a dancer can be stopped by a non-graphic limb-disable state or by being knocked out.
+// Ordinary hand interaction rescues the mannequin before the final stage.
+const rhythmBaseHit=hit;
+hit=function(n,z,pow){
+ rhythmBaseHit(n,z,pow);
+ if(ev&&ev.t==='dance'&&n&&n.rhythmParticipant&&awake(n)){
+  const limb=Math.max(n.dmg.arm||0,n.dmg.armUpper||0,n.dmg.armLower||0,n.dmg.hand||0,n.dmg.leg||0,n.dmg.legUpper||0,n.dmg.legLower||0,n.dmg.foot||0);
+  if((n.rhythmProgress||0)>=100&&limb>=70){
+   n.cured=ev;n.rhythmSaved=true;say(n,'up','Ритм сбит! Спасибо!');msg(n.name+' удалось остановить.');
+  }
+ }
+};
+const rhythm=document.createElement('div');rhythm.id='btrRhythmScan';rhythm.innerHTML=`<div class="rh-title">${icon('scan',15)} ТАНЦЕВАЛЬНАЯ ЧУМА</div><div class="rh-player"><b>ТВОЙ РИТМ</b><strong class="rh-player-value">0%</strong><div class="rh-player-track"><i></i></div><small class="rh-player-state">Музыка только начинается</small></div><div class="rh-name">Манекены: поиск сигнала…</div><div class="rh-bpm">— BPM</div><div class="rh-meter"><i></i></div>`;document.body.append(rhythm);
 const previousTick=BTRTick;
-BTRTick=function(ms){previousTick(ms);if(ev&&ev.t==='dance'){if(!ev._btrDancePrepared)prepareDance();rhythm.style.display='block';const n=npcs.filter(n=>n.rhythmParticipant&&awake(n)&&n.cured!==ev).sort((a,b)=>a.root.position.distanceTo(cam.position)-b.root.position.distanceTo(cam.position))[0];if(n){rhythm.querySelector('.rh-name').textContent=n.name+' · '+(n.act==='танцует'?'ритм зафиксирован':'сигнал');rhythm.querySelector('.rh-bpm').textContent=n.rhythmBpm+' BPM';rhythm.style.setProperty('--beat-duration',(60/n.rhythmBpm)+'s');}else{rhythm.querySelector('.rh-name').textContent='Активных сигналов рядом нет';rhythm.querySelector('.rh-bpm').textContent='— BPM';}}else rhythm.style.display='none';};
+BTRTick=function(ms){
+ previousTick(ms);
+ if(ev&&ev.t==='dance'){
+  if(!ev._btrDancePrepared)prepareDance();
+  const dt=Math.max(0,Math.min(.08,(ms-(ev._playerRhythmAt||ms))/1000));ev._playerRhythmAt=ms;
+  ev.playerRhythm=cl((ev.playerRhythm||0)+dt*(100/160),0,100);
+  const p=ev.playerRhythm,bar=rhythm.querySelector('.rh-player-track i'),value=rhythm.querySelector('.rh-player-value'),state=rhythm.querySelector('.rh-player-state');
+  rhythm.style.display='block';value.textContent=Math.floor(p)+'%';bar.style.width=p+'%';
+  state.textContent=p<30?'Музыка только начинается':p<80?'Тело начинает двигаться в такт':p<100?'МИНИ-ТАНЦОР · ещё можно остановить':'ТЫ ТАНЦУЕШЬ · ритм достиг 100%';
+  rhythm.classList.toggle('rh-mini',p>=80&&p<100);rhythm.classList.toggle('rh-full',p>=100);
+  const n=npcs.filter(n=>n.rhythmParticipant&&awake(n)&&n.cured!==ev).sort((a,b)=>a.root.position.distanceTo(cam.position)-b.root.position.distanceTo(cam.position))[0];
+  if(n){rhythm.querySelector('.rh-name').textContent=n.name+' · '+Math.floor(n.rhythmProgress||0)+'%';rhythm.querySelector('.rh-bpm').textContent=n.rhythmBpm+' BPM';rhythm.style.setProperty('--beat-duration',(60/n.rhythmBpm)+'s');}
+  else{rhythm.querySelector('.rh-name').textContent='Все сигналы рядом стабилизированы';rhythm.querySelector('.rh-bpm').textContent='— BPM';}
+  if(p>=30){const sway=p<80?.012:p<100?.035:.065;cam.rotation.z=Math.sin(ms*.005)*sway;if(typeof gun!=='undefined'&&gun){gun.rotation.z=Math.sin(ms*.006)*sway*2;gun.position.y=-.22+Math.abs(Math.sin(ms*.008))*sway;}}
+ }else{rhythm.style.display='none';rhythm.classList.remove('rh-mini','rh-full');}
+};
 const oldScan=scan;
 scan=function(n,title){oldScan(n,title);if(ev&&ev.t==='dance'&&n&&n.rhythmParticipant){$('scan').insertAdjacentHTML('beforeend',`<hr><b style="color:#e2bbff">RHYTHM SCAN</b><br>Частота: ${n.rhythmBpm} BPM<br>Фаза: ${Math.round(((performance.now()/1000*n.rhythmBpm/60+n.rhythmOffset/(Math.PI*2))%1)*100)}%<br><small>Сканирование индивидуального ритма манекена.</small>`);}};
 
