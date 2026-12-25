@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Optional, Literal
 
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import FileResponse
+from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
@@ -188,8 +188,12 @@ def player_payload(row: sqlite3.Row) -> dict:
 
 
 @app.get("/")
-def index() -> FileResponse:
-    return FileResponse(ROOT / "index.html", media_type="text/html; charset=utf-8")
+def index() -> HTMLResponse:
+    html = (ROOT / "index.html").read_text(encoding="utf-8")
+    mobile_css = '<link rel="stylesheet" href="/assets/mobile.css">'
+    if mobile_css not in html:
+        html = html.replace("</head>", mobile_css + "</head>", 1)
+    return HTMLResponse(html, media_type="text/html; charset=utf-8")
 
 
 @app.get("/healthz")
