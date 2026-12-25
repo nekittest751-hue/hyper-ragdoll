@@ -635,7 +635,7 @@ let fp;addEventListener('pointerdown',e=>{if(e.target.closest?.('[data-a]')?.dat
 onresize=()=>{cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();quality()};
 cam.position.set(0,1.7,13);quality();equip(1);
 const v=new THREE.Vector3;let last=0,ui=0;
-function loop(ms){requestAnimationFrame(loop);const dt=Math.min(.05,(ms-last)/1000),T=ms/1000;last=ms;winterTick(dt,T);btrOnlineTick(ms);
+function loop(ms){requestAnimationFrame(loop);const dt=Math.min(.05,(ms-last)/1000),T=ms/1000;last=ms;winterTick(dt,T);btrOnlineTick(ms);btrAnimatePeers(dt,T);
 let f=(K.KeyS?1:0)-(K.KeyW?1:0)+my,s=(K.KeyD?1:0)-(K.KeyA?1:0)+mx;const sp=(car?car.speed:(K.ShiftLeft||Math.hypot(mx,my)>.95?7:4)*(S.up.boots?1.3:1))*dt/Math.max(1,Math.hypot(f,s));
 cam.position.x+=(Math.sin(yaw)*f+Math.cos(yaw)*s)*sp;cam.position.z+=(Math.cos(yaw)*f-Math.sin(yaw)*s)*sp;push(cam.position,.35);
 const base=currentInterior?currentInterior.floor*3.2+1.7:cam.position.y>7.35&&Math.abs(cam.position.x)<=2.9&&Math.abs(cam.position.z)<=2.9?9.0:car?car.h:roof();vy-=13*dt;cam.position.y=Math.max(base,cam.position.y+vy*dt);if(cam.position.y==base)vy=0;gun.visible=!car;if(window.__btrLoading)yaw+=dt*.105;cam.rotation.set(pit,yaw,0);
@@ -677,15 +677,52 @@ function btrMenuShow(panel){document.getElementById('rmMain').style.display=pane
 async function btrRefreshRooms(){const el=document.getElementById('rmServers');try{const d=await btrRequest('/api/rooms');el.innerHTML=d.rooms.length?d.rooms.map(r=>`<div class="rm-server"><div><b>${btrEsc(r.name)}</b><small>${r.players}/16 игроков · ${r.code}</small></div><button class="rm-btn rm-mini" onclick="window.BTRMenu.join('${r.code}')">ВОЙТИ</button></div>`).join(''):'<div style="color:#a8bdd2">Публичных серверов пока нет. Создай свой!</div>'}catch(e){el.innerHTML=`<div style="color:#ffb4c0">${btrEsc(e.message)}<br>Одиночная игра работает без сервера.</div>`;const ob=document.querySelector('#rmMain button.secondary');if(ob){ob.textContent='Сервера недоступны';ob.disabled=true;ob.style.background='#555b66';ob.style.color='#c5c8ce';ob.style.cursor='not-allowed'}}}
 function btrEsc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function btrStartGame(){document.getElementById('releaseMenu').style.display='none';document.getElementById('hud').style.display='block';document.getElementById('menu').style.display='flex';document.getElementById('bar').style.display='flex';document.getElementById('evb').style.display='block';if(matchMedia('(pointer:coarse)').matches){document.getElementById('stick').style.display='block';document.getElementById('tb').style.display='block'}}
-function btrMakePeer(id,name){const g=new THREE.Group();const cloth=new THREE.MeshStandardMaterial({color:0x59b9df,roughness:.8});const skin=new THREE.MeshStandardMaterial({color:0xe5b99c});const body=new THREE.Mesh(new THREE.SphereGeometry(.34,16,12),cloth);body.scale.set(1,1.8,1);body.position.y=1.02;g.add(body);const head=new THREE.Mesh(new THREE.SphereGeometry(.25,12,10),skin);head.position.y=1.72;g.add(head);const tag=document.createElement('div');tag.className='b';tag.textContent=name;document.body.append(tag);scene.add(g);return {g,tag,name}}
-function btrSyncPeers(data){const alive=new Set();for(const p of data.players||[]){if(p.id===btrPlayerId)continue;alive.add(p.id);let peer=btrPeers[p.id];if(!peer)peer=btrPeers[p.id]=btrMakePeer(p.id,p.name||'Игрок');peer.g.position.set(p.x,Math.max(0,(p.y||1.7)-1.7),p.z);peer.g.rotation.y=p.yaw||0;const v=peer.g.position.clone();v.y+=2.15;v.project(cam);peer.tag.style.left=(v.x+1)*innerWidth/2+'px';peer.tag.style.top=(1-v.y)*innerHeight/2+'px';peer.tag.style.display=v.z<1?'block':'none'}for(const id of Object.keys(btrPeers))if(!alive.has(id)){scene.remove(btrPeers[id].g);btrPeers[id].tag.remove();delete btrPeers[id]}}
+function btrMakePeer(id,name){
+ const g=new THREE.Group(),cloth=new THREE.MeshStandardMaterial({color:0x59b9df,roughness:.8}),skin=new THREE.MeshStandardMaterial({color:0xe5b99c}),dark=new THREE.MeshStandardMaterial({color:0x26364b,roughness:.9});
+ const body=new THREE.Mesh(new THREE.CapsuleGeometry(.25,.65,4,8),cloth);body.position.y=1.05;g.add(body);
+ const head=new THREE.Mesh(new THREE.SphereGeometry(.24,14,12),skin);head.position.y=1.72;g.add(head);
+ const armGeo=new THREE.CapsuleGeometry(.075,.48,3,6),legGeo=new THREE.CapsuleGeometry(.09,.55,3,6);
+ const armL=new THREE.Mesh(armGeo,cloth),armR=new THREE.Mesh(armGeo,cloth),legL=new THREE.Mesh(legGeo,dark),legR=new THREE.Mesh(legGeo,dark);
+ armL.position.set(-.34,1.12,0);armR.position.set(.34,1.12,0);legL.position.set(-.14,.42,0);legR.position.set(.14,.42,0);
+ for(const m of [armL,armR,legL,legR])g.add(m);
+ const tag=document.createElement('div');tag.className='b';tag.textContent=name;document.body.append(tag);scene.add(g);
+ return {g,tag,name,target:new THREE.Vector3(),armL,armR,legL,legR,action:'idle',moving:false,jumping:false,firing:false};
+}
+function btrSyncPeers(data){
+ const alive=new Set();
+ for(const p of data.players||[]){
+  if(p.id===btrPlayerId)continue;
+  alive.add(p.id);let peer=btrPeers[p.id];if(!peer)peer=btrPeers[p.id]=btrMakePeer(p.id,p.name||'Игрок');
+  peer.name=p.name||peer.name;peer.tag.textContent=peer.name;
+  peer.target.set(p.x,Math.max(0,(p.y||1.7)-1.7),p.z);peer.action=p.action||'idle';peer.moving=!!p.moving;peer.jumping=!!p.jumping;peer.firing=!!p.firing;peer.inVehicle=!!p.in_vehicle;
+  peer.g.rotation.y=p.yaw||0;
+  const v=peer.g.position.clone();v.y+=2.15;v.project(cam);
+  peer.tag.style.left=(v.x+1)*innerWidth/2+'px';peer.tag.style.top=(1-v.y)*innerHeight/2+'px';peer.tag.style.display=v.z<1?'block':'none';
+ }
+ for(const id of Object.keys(btrPeers))if(!alive.has(id)){scene.remove(btrPeers[id].g);btrPeers[id].tag.remove();delete btrPeers[id];}
+}
+function btrAnimatePeers(dt,T){
+ for(const peer of Object.values(btrPeers)){
+  peer.g.position.lerp(peer.target,Math.min(1,dt*12));
+  const swing=peer.moving&&!peer.jumping?Math.sin(T*9)*.55:0;
+  peer.legL.rotation.x=swing;peer.legR.rotation.x=-swing;
+  peer.armL.rotation.x=-swing*.75;peer.armR.rotation.x=swing*.75;
+  if(peer.jumping)peer.g.position.y=peer.target.y+.12+Math.sin(T*12)*.08;
+  else if(peer.firing)peer.armR.rotation.x=-1.05;
+  else if(peer.action==='interact')peer.armR.rotation.x=-.8;
+  else peer.g.position.y+=(peer.target.y-peer.g.position.y)*Math.min(1,dt*10);
+ } 
+}
 let btrSendBusy=false,btrPollBusy=false,btrLastNetOk=0,btrNetErrors=0,btrLastHost=false;
 async function btrOnlineTick(ms){
  if(!btrRoom||!btrOnline)return;
  const code=btrRoom.code;
  if(ms-btrLastSend>350&&!btrSendBusy){
   btrLastSend=ms;btrSendBusy=true;
-  const payload={id:btrPlayerId,name:(window.BTRGetName?window.BTRGetName():'Игрок'),event:ev?ev.t:null,event_left:ev?Math.max(0,ev.left):0,x:cam.position.x,y:cam.position.y,z:cam.position.z,yaw,interior:!!currentInterior};
+  const moving=!!(K.KeyW||K.KeyA||K.KeyS||K.KeyD||Math.abs(mx)>.08||Math.abs(my)>.08);
+  const jumping=vy>.55,firing=!!K.F;
+  const action=firing?'fire':car?'vehicle':jumping?'jump':moving?(K.ShiftLeft||Math.hypot(mx,my)>.95?'run':'walk'):'idle';
+  const payload={id:btrPlayerId,name:(window.BTRGetName?window.BTRGetName():'Игрок'),event:ev?ev.t:null,event_left:ev?Math.max(0,ev.left):0,x:cam.position.x,y:cam.position.y,z:cam.position.z,yaw,interior:!!currentInterior,action,moving,jumping,firing,in_vehicle:!!car};
   btrRequest(`/api/rooms/${code}/state`,{method:'POST',body:JSON.stringify(payload)})
    .then(()=>{btrLastNetOk=performance.now();btrNetErrors=0;})
    .catch(e=>{btrNetErrors++;if(btrNetErrors===1||btrNetErrors%5===0)btrStatus('Переподключение… '+e.message);})
@@ -705,7 +742,7 @@ async function btrOnlineTick(ms){
 }
 async function btrLeaveRoom(){if(!btrRoom)return;const code=btrRoom.code;try{await btrRequest(`/api/rooms/${code}/leave`,{method:'POST',body:JSON.stringify({id:btrPlayerId})});}catch(e){}btrRoom=null;btrOnline=false;window.BTRIsRoomHost=false;for(const id of Object.keys(btrPeers)){scene.remove(btrPeers[id].g);btrPeers[id].tag.remove();delete btrPeers[id];}}
 window.addEventListener('pagehide',()=>{if(btrRoom&&navigator.sendBeacon){const body=new Blob([JSON.stringify({id:btrPlayerId})],{type:'application/json'});navigator.sendBeacon(`${btrApi}/api/rooms/${btrRoom.code}/leave`,body);}});
-window.BTRMenu={async play(){await btrLeaveRoom();btrStartGame()},online(){btrMenuShow('online');btrRefreshRooms()},async create(pub){try{const d=await btrRequest('/api/rooms',{method:'POST',body:JSON.stringify({name:document.getElementById('rmName').value||'Зимний сервер',public:pub,player_id:btrPlayerId,player_name:(window.BTRGetName?window.BTRGetName():'Игрок')})});btrRoom=d.room;btrOnline=true;window.BTRIsRoomHost=(d.room.host_id===btrPlayerId);btrStatus(`Сервер создан! Код: ${d.room.code}`);document.getElementById('rmStatus').innerHTML=`Сервер создан! Код для друзей: <span class="rm-code">${d.room.code}</span>`;btrStartGame()}catch(e){btrStatus(e.message)}},async join(code){try{const d=await btrRequest(`/api/rooms/${code}/join`,{method:'POST',body:JSON.stringify({id:btrPlayerId,name:(window.BTRGetName?window.BTRGetName():'Игрок')})});btrRoom=d.room;btrOnline=true;window.BTRIsRoomHost=(d.room.host_id===btrPlayerId);btrStartGame()}catch(e){btrStatus(e.message)}},joinCode(){const c=document.getElementById('rmCode').value.trim().toUpperCase();if(c.length<4){btrStatus('Введи код сервера');return}this.join(c)}};
+window.BTRMenu={async play(){await btrLeaveRoom();btrStartGame()},online(){btrMenuShow('online');btrRefreshRooms()},async create(pub){try{const d=await btrRequest('/api/rooms',{method:'POST',body:JSON.stringify({name:document.getElementById('rmName').value||'Зимний сервер',public:pub,player_id:btrPlayerId,player_name:(window.BTRGetName?window.BTRGetName():'Игрок')})});btrRoom=d.room;window.BTRRoomCode=d.room.code;btrOnline=true;window.BTRIsRoomHost=(d.room.host_id===btrPlayerId);btrStatus(`Сервер создан! Код: ${d.room.code}`);document.getElementById('rmStatus').innerHTML=`Сервер создан! Код для друзей: <span class="rm-code">${d.room.code}</span>`;btrStartGame()}catch(e){btrStatus(e.message)}},async join(code){try{const d=await btrRequest(`/api/rooms/${code}/join`,{method:'POST',body:JSON.stringify({id:btrPlayerId,name:(window.BTRGetName?window.BTRGetName():'Игрок')})});btrRoom=d.room;window.BTRRoomCode=d.room.code;btrOnline=true;window.BTRIsRoomHost=(d.room.host_id===btrPlayerId);btrStartGame()}catch(e){btrStatus(e.message)}},joinCode(){const c=document.getElementById('rmCode').value.trim().toUpperCase();if(c.length<4){btrStatus('Введи код сервера');return}this.join(c)}};
 // Start at release menu; HUD and controls appear only after choosing Play/Online.
 document.getElementById('hud').style.display='none';document.getElementById('menu').style.display='none';document.getElementById('bar').style.display='none';document.getElementById('evb').style.display='none';document.getElementById('stick').style.display='none';document.getElementById('tb').style.display='none';
 
@@ -795,10 +832,10 @@ start=function(t){
  if(ev){msg('Сначала заверши текущее событие.');return;}
  if(now-btrLastEventAt<7000){msg('Полигон готовит следующее событие. Подожди немного.');return;}
  btrLastEventAt=now;btrOldStart(t);
- if(ev){ev.koGranted=0;ev.cinematic=3.75;if(t==='tsu')ev.waveZ=-76;BTRShowEventIntro(t);if(t==='dance')BTRDanceMusic.play();else BTRDanceMusic.stop();}
+ if(ev){ev.koGranted=0;ev.cinematic=3.75;if(t==='tsu')ev.waveZ=-76;BTRShowEventIntro(t);window.BTRCurrentEvent=t;if(t==='dance')BTRDanceMusic.play();else BTRDanceMusic.stop();}
 };
 const btrOldWorld=world;
-world=function(dt,T){const previous=ev;btrOldWorld(dt,T);if(previous&&!ev){BTRDanceMusic.stop();if(cinema){cinema.classList.remove('show');cinema.setAttribute('aria-hidden','true');}}};
+world=function(dt,T){const previous=ev;btrOldWorld(dt,T);if(previous&&!ev){window.BTRCurrentEvent=null;BTRDanceMusic.stop();if(cinema){cinema.classList.remove('show');cinema.setAttribute('aria-hidden','true');}}};
 const btrOldStop=A.stop;
 A.stop=function(){if(btrOnline&&window.BTRIsRoomHost===false){msg('Завершить событие может только создатель сервера.');return;}BTRDanceMusic.stop();if(cinema)cinema.classList.remove('show');return btrOldStop();};
 
@@ -1637,4 +1674,28 @@ fact.style.transition='opacity .18s ease';
 requestAnimationFrame(frame);
 })();
 </script>
-</body></html>
+<style id="btr-room-code-style">
+#btrRoomCodeDock{position:fixed;z-index:45;top:12px;right:12px;display:none;align-items:center;gap:8px;padding:9px 11px;border:1px solid #8edbff66;border-radius:13px;background:#0b1728ee;color:#fff;font:700 12px system-ui;box-shadow:0 8px 26px #0008;backdrop-filter:blur(10px)}
+#btrRoomCodeDock strong{font-size:17px;letter-spacing:.18em;color:#a6e5ff}
+#btrRoomCodeDock button{border:1px solid #ffffff30;border-radius:9px;padding:8px 10px;background:#277fba;color:white;font-weight:800}
+#btrRoomCodeDock .btr-code-hide{background:#ffffff18}
+@media(max-width:520px){#btrRoomCodeDock{top:7px;right:7px;padding:7px;font-size:10px}#btrRoomCodeDock strong{font-size:14px}}
+</style>
+<div id="btrRoomCodeDock"><span>КОД СЕРВЕРА</span><strong id="btrRoomCodeValue">------</strong><button id="btrRoomCopy">КОПИРОВАТЬ</button><button class="btr-code-hide" id="btrRoomHide">×</button></div>
+<script id="btr-room-code-audio-patch">
+(()=>{
+ const $=id=>document.getElementById(id),dock=$('btrRoomCodeDock'),value=$('btrRoomCodeValue');
+ let activeCode='';
+ const show=code=>{activeCode=String(code||'').toUpperCase();if(!/^[A-Z2-9]{6}$/.test(activeCode))return;value.textContent=activeCode;dock.style.display='flex';try{localStorage.setItem('btrLastRoomCode',activeCode)}catch(e){}};
+ const copy=async()=>{if(!activeCode)return;try{if(navigator.clipboard&&window.isSecureContext)await navigator.clipboard.writeText(activeCode);else{const input=document.createElement('textarea');input.value=activeCode;input.style.position='fixed';input.style.opacity='0';document.body.append(input);input.select();document.execCommand('copy');input.remove();}const b=$('btrRoomCopy');b.textContent='СКОПИРОВАНО';setTimeout(()=>b.textContent='КОПИРОВАТЬ',1400);}catch(e){msg('Не удалось скопировать. Код: '+activeCode);}};
+ $('btrRoomCopy').addEventListener('click',copy);$('btrRoomHide').addEventListener('click',()=>dock.style.display='none');
+ const oldCreate=window.BTRMenu.create,oldJoin=window.BTRMenu.join;
+ window.BTRMenu.create=async function(pub){await oldCreate.call(this,pub);if(window.BTRRoomCode)show(window.BTRRoomCode);};
+ window.BTRMenu.join=async function(code){await oldJoin.call(this,code);if(window.BTRRoomCode)show(window.BTRRoomCode);else show(code);};
+ try{const last=localStorage.getItem('btrLastRoomCode');if(last)show(last);}catch(e){}
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)window.BTRDanceMusic.stop();else if(window.BTRCurrentEvent==='dance')window.BTRDanceMusic.play();});
+ window.addEventListener('pagehide',()=>window.BTRDanceMusic.stop());
+ window.addEventListener('beforeunload',()=>window.BTRDanceMusic.stop());
+ const audio=window.BTRDanceAudio;if(audio)audio.addEventListener('ended',()=>{if(window.BTRCurrentEvent==='dance'&&!document.hidden){audio.currentTime=0;audio.play().catch(()=>{});}});
+})();
+</script></body></html>
