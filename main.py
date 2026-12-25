@@ -59,6 +59,11 @@ def init_db() -> None:
             z REAL NOT NULL DEFAULT 13,
             yaw REAL NOT NULL DEFAULT 0,
             interior INTEGER NOT NULL DEFAULT 0,
+            action TEXT NOT NULL DEFAULT 'idle',
+            moving INTEGER NOT NULL DEFAULT 0,
+            jumping INTEGER NOT NULL DEFAULT 0,
+            firing INTEGER NOT NULL DEFAULT 0,
+            in_vehicle INTEGER NOT NULL DEFAULT 0,
             updated_at REAL NOT NULL,
             PRIMARY KEY(room_code, player_id),
             FOREIGN KEY(room_code) REFERENCES rooms(code) ON DELETE CASCADE
@@ -69,6 +74,24 @@ def init_db() -> None:
 
 
 init_db()
+
+# Upgrade existing Render SQLite databases without deleting room/player data.
+def migrate_db() -> None:
+    with connect() as db:
+        columns = {row["name"] for row in db.execute("PRAGMA table_info(players)").fetchall()}
+        additions = {
+            "action": "TEXT NOT NULL DEFAULT 'idle'",
+            "moving": "INTEGER NOT NULL DEFAULT 0",
+            "jumping": "INTEGER NOT NULL DEFAULT 0",
+            "firing": "INTEGER NOT NULL DEFAULT 0",
+            "in_vehicle": "INTEGER NOT NULL DEFAULT 0",
+        }
+        for name, declaration in additions.items():
+            if name not in columns:
+                db.execute(f"ALTER TABLE players ADD COLUMN {name} {declaration}")
+
+
+migrate_db()
 
 
 class CreateRoom(BaseModel):
@@ -91,6 +114,11 @@ class PlayerState(BaseModel):
     z: float = Field(default=13, ge=-220, le=220)
     yaw: float = Field(default=0, ge=-1000, le=1000)
     interior: bool = False
+    action: str = Field(default="idle", max_length=16)
+    moving: bool = False
+    jumping: bool = False
+    firing: bool = False
+    in_vehicle: bool = False
     event: Optional[str] = None
     event_left: float = Field(default=0, ge=0, le=183)
 
@@ -153,6 +181,9 @@ def player_payload(row: sqlite3.Row) -> dict:
         "id": row["player_id"], "name": row["name"],
         "x": row["x"], "y": row["y"], "z": row["z"],
         "yaw": row["yaw"], "interior": bool(row["interior"]),
+        "action": row["action"], "moving": bool(row["moving"]),
+        "jumping": bool(row["jumping"]), "firing": bool(row["firing"]),
+        "in_vehicle": bool(row["in_vehicle"]),
     }
 
 
@@ -196,8 +227,8 @@ def create_room(body: CreateRoom) -> dict:
         code = make_code(db)
         db.execute("""INSERT INTO rooms(code,name,is_public,host_id,event,event_left,created_at,updated_at)
                       VALUES(?,?,?,?,NULL,0,?,?)""", (code, name, int(body.public), player_id, now, now))
-        db.execute("""INSERT INTO players(room_code,player_id,name,x,y,z,yaw,interior,updated_at)
-                      VALUES(?,?,?,?,?,?,?,?,?)""", (code, player_id, player_name, 0, 1.7, 13, 0, 0, now))
+        db.execute("""INSERT INTO players(room_code,player_id,name,x,y,z,yaw,interior,action,moving,jumping,firing,in_vehicle,updated_at)
+                      VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)""", (code, player_id, player_name, 0, 1.7, 13, 0, 0, "idle", 0, 0, 0, 0, now))
         return {"room": room_payload(db, code)}
 
 
@@ -218,10 +249,10 @@ def join_room(code: str, body: JoinRoom) -> dict:
         active = db.execute("SELECT COUNT(*) FROM players WHERE room_code=? AND updated_at>=? AND player_id<>?", (code, now - PLAYER_TTL, player_id)).fetchone()[0]
         if active >= 16:
             raise HTTPException(status_code=409, detail="На сервере уже 16 игроков")
-        db.execute("""INSERT INTO players(room_code,player_id,name,x,y,z,yaw,interior,updated_at)
-                      VALUES(?,?,?,?,?,?,?,?,?)
+        db.execute("""INSERT INTO players(room_code,player_id,name,x,y,z,yaw,interior,action,moving,jumping,firing,in_vehicle,updated_at)
+                      VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)
                       ON CONFLICT(room_code,player_id) DO UPDATE SET name=excluded.name,updated_at=excluded.updated_at""",
-                   (code, player_id, player_name, 0, 1.7, 13, 0, 0, now))
+                   (code, player_id, player_name, 0, 1.7, 13, 0, 0, "idle", 0, 0, 0, 0, now))
         db.execute("UPDATE rooms SET updated_at=? WHERE code=?", (now, code))
         return {"room": room_payload(db, code)}
 
@@ -242,12 +273,14 @@ def update_state(code: str, body: PlayerState) -> dict:
         room = db.execute("SELECT host_id FROM rooms WHERE code=?", (code,)).fetchone()
         if not room:
             raise HTTPException(status_code=404, detail="Сервер не найден")
-        db.execute("""INSERT INTO players(room_code,player_id,name,x,y,z,yaw,interior,updated_at)
-                      VALUES(?,?,?,?,?,?,?,?,?)
+        db.execute("""INSERT INTO players(room_code,player_id,name,x,y,z,yaw,interior,action,moving,jumping,firing,in_vehicle,updated_at)
+                      VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)
                       ON CONFLICT(room_code,player_id) DO UPDATE SET
                       name=excluded.name,x=excluded.x,y=excluded.y,z=excluded.z,yaw=excluded.yaw,
-                      interior=excluded.interior,updated_at=excluded.updated_at""",
-                   (code, player_id, name, body.x, body.y, body.z, body.yaw, int(body.interior), now))
+                      interior=excluded.interior,action=excluded.action,moving=excluded.moving,
+                      jumping=excluded.jumping,firing=excluded.firing,in_vehicle=excluded.in_vehicle,
+                      updated_at=excluded.updated_at""",
+                   (code, player_id, name, body.x, body.y, body.z, body.yaw, int(body.interior), body.action if body.action in {"idle","walk","run","jump","fire","vehicle","interact"} else "idle", int(body.moving), int(body.jumping), int(body.firing), int(body.in_vehicle), now))
         # A stale/reloaded client may re-register only if the room still has capacity.
         active_count = db.execute(
             "SELECT COUNT(*) FROM players WHERE room_code=? AND updated_at>=?",
