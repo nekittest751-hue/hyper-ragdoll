@@ -635,7 +635,7 @@ let fp;addEventListener('pointerdown',e=>{if(e.target.closest?.('[data-a]')?.dat
 onresize=()=>{cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();quality()};
 cam.position.set(0,1.7,13);quality();equip(1);
 const v=new THREE.Vector3;let last=0,ui=0;
-function loop(ms){requestAnimationFrame(loop);const dt=Math.min(.05,(ms-last)/1000),T=ms/1000;last=ms;winterTick(dt,T);btrOnlineTick(ms);btrAnimatePeers(dt,T);
+function loop(ms){requestAnimationFrame(loop);const dt=Math.min(.05,(ms-last)/1000),T=ms/1000;last=ms;winterTick(dt,T);btrOnlineTick(ms);try{btrAnimatePeers(dt,T)}catch(peerAnimError){console.warn('Remote avatar animation skipped:',peerAnimError)}
 let f=(K.KeyS?1:0)-(K.KeyW?1:0)+my,s=(K.KeyD?1:0)-(K.KeyA?1:0)+mx;const sp=(car?car.speed:(K.ShiftLeft||Math.hypot(mx,my)>.95?7:4)*(S.up.boots?1.3:1))*dt/Math.max(1,Math.hypot(f,s));
 cam.position.x+=(Math.sin(yaw)*f+Math.cos(yaw)*s)*sp;cam.position.z+=(Math.cos(yaw)*f-Math.sin(yaw)*s)*sp;push(cam.position,.35);
 const base=currentInterior?currentInterior.floor*3.2+1.7:cam.position.y>7.35&&Math.abs(cam.position.x)<=2.9&&Math.abs(cam.position.z)<=2.9?9.0:car?car.h:roof();vy-=13*dt;cam.position.y=Math.max(base,cam.position.y+vy*dt);if(cam.position.y==base)vy=0;gun.visible=!car;if(window.__btrLoading)yaw+=dt*.105;cam.rotation.set(pit,yaw,0);
@@ -679,9 +679,9 @@ function btrEsc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt
 function btrStartGame(){document.getElementById('releaseMenu').style.display='none';document.getElementById('hud').style.display='block';document.getElementById('menu').style.display='flex';document.getElementById('bar').style.display='flex';document.getElementById('evb').style.display='block';if(matchMedia('(pointer:coarse)').matches){document.getElementById('stick').style.display='block';document.getElementById('tb').style.display='block'}}
 function btrMakePeer(id,name){
  const g=new THREE.Group(),cloth=new THREE.MeshStandardMaterial({color:0x59b9df,roughness:.8}),skin=new THREE.MeshStandardMaterial({color:0xe5b99c}),dark=new THREE.MeshStandardMaterial({color:0x26364b,roughness:.9});
- const body=new THREE.Mesh(new THREE.CylinderGeometry(.25,.25,1.15,12),cloth);body.position.y=1.05;g.add(body);
+ const body=new THREE.Mesh(new THREE.BoxGeometry(.52,1.15,.32),cloth);body.position.y=1.05;g.add(body);
  const head=new THREE.Mesh(new THREE.SphereGeometry(.24,14,12),skin);head.position.y=1.72;g.add(head);
- const armGeo=new THREE.CylinderGeometry(.075,.075,.58,8),legGeo=new THREE.CylinderGeometry(.09,.09,.65,8);
+ const armGeo=new THREE.BoxGeometry(.15,.58,.15),legGeo=new THREE.BoxGeometry(.18,.65,.18);
  const armL=new THREE.Mesh(armGeo,cloth),armR=new THREE.Mesh(armGeo,cloth),legL=new THREE.Mesh(legGeo,dark),legR=new THREE.Mesh(legGeo,dark);
  armL.position.set(-.34,1.12,0);armR.position.set(.34,1.12,0);legL.position.set(-.14,.42,0);legR.position.set(.14,.42,0);
  for(const m of [armL,armR,legL,legR])g.add(m);
@@ -734,7 +734,7 @@ async function btrOnlineTick(ms){
    .then(d=>{
     btrLastNetOk=performance.now();btrNetErrors=0;
     if(d.host_id){const isHost=d.host_id===btrPlayerId;if(window.BTRIsRoomHost!==isHost){window.BTRIsRoomHost=isHost;btrStatus(isHost?'Вы стали создателем сервера.':'Подключено к серверу.');}}
-    btrSyncPeers(d);
+    try{btrSyncPeers(d)}catch(peerSyncError){console.warn('Remote player sync skipped:',peerSyncError);btrStatus('Синхронизация игроков: повторная попытка…')}
    })
    .catch(e=>{btrNetErrors++;if(btrNetErrors===1||btrNetErrors%5===0)btrStatus('Связь с сервером потеряна, переподключение… '+e.message);})
    .finally(()=>{btrPollBusy=false;});
