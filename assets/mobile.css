@@ -1,0 +1,52 @@
+/* Mobile fit patch — portrait, landscape and short screens */
+html,body{width:100%;height:100%;min-height:100%;overflow:hidden}
+*,*::before,*::after{box-sizing:border-box}
+#releaseMenu{padding: max(10px,env(safe-area-inset-top)) 10px max(10px,env(safe-area-inset-bottom));overflow-y:auto;overscroll-behavior:contain}
+#releaseMenu .rm-card{width:min(100%,760px);max-height:calc(100dvh - 20px);overflow-y:auto}
+#win{max-width:calc(100vw - 16px);max-height:calc(100dvh - 20px);padding:clamp(12px,3vw,24px)}
+#win .g{grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr))}
+#bar{max-width:calc(100vw - 12px);width:max-content;max-height:92px;overflow-x:auto;overflow-y:hidden;scrollbar-width:thin;overscroll-behavior-x:contain}
+#bar button{flex:0 0 clamp(52px,15vw,68px);min-width:clamp(52px,15vw,68px);height:58px;padding:4px 3px;font-size:9px}
+#bar button b{height:25px}
+#menu{max-width:calc(100vw - 16px)}
+#menu button{min-width:0;white-space:normal;overflow-wrap:anywhere}
+#hud{max-width:calc(100vw - 180px);overflow-wrap:anywhere}
+#tb{max-width:45vw}
+#tb button{width:clamp(48px,14vw,64px);height:clamp(48px,14vw,64px)}
+#tb [data-a=fire]{width:clamp(60px,17vw,78px);height:clamp(60px,17vw,78px)}
+#stick{width:clamp(92px,27vw,122px);height:clamp(92px,27vw,122px)}
+#knob{left:50%;top:50%;transform:translate(-50%,-50%);width:38%;height:38%}
+#btrDroneHUD{max-height:42dvh;overflow:auto}
+@media(max-width:600px) and (orientation:portrait){
+  #bar{left:6px;right:6px;bottom:calc(6px + env(safe-area-inset-bottom));transform:none;width:auto;max-width:none;justify-content:flex-start}
+  #menu{top:8px;right:8px;bottom:auto;width:min(154px,43vw);grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
+  #menu button{font-size:9px;min-height:30px;padding:4px}
+  #hud{top:8px;left:8px;width:min(142px,42vw);min-width:0;max-width:42vw;padding:7px 8px;font-size:10px}
+  #evb{left:8px;bottom:calc(80px + env(safe-area-inset-bottom));max-width:44vw;padding:7px 9px;font-size:10px}
+  #stick{left:12px;bottom:calc(76px + env(safe-area-inset-bottom))}
+  #tb{right:6px;bottom:calc(76px + env(safe-area-inset-bottom));width:43vw}
+  #tb button{margin:2px}
+  #btrRhythmScan{top:112px;left:8px;width:min(145px,40vw)}
+  #btrDroneHUD{right:6px;bottom:calc(150px + env(safe-area-inset-bottom));width:min(190px,55vw)}
+  #tg{top:105px}
+  #scan{top:145px}
+  .b{max-width:42vw;white-space:normal}
+}
+@media(max-width:600px) and (orientation:landscape){
+  #bar{left:50%;bottom:calc(4px + env(safe-area-inset-bottom));transform:translateX(-50%);max-width:65vw}
+  #bar button{height:48px;flex-basis:54px;min-width:54px}
+  #menu{top:6px;right:6px;bottom:auto;width:150px;grid-template-columns:repeat(2,minmax(0,1fr))}
+  #hud{top:6px;left:6px;min-width:120px;width:120px;padding:5px 7px;font-size:9px}
+  #stick{left:8px;bottom:calc(5px + env(safe-area-inset-bottom));width:86px;height:86px}
+  #tb{right:5px;bottom:calc(4px + env(safe-area-inset-bottom));width:30vw}
+  #tb button{width:48px;height:48px}
+  #tb [data-a=fire]{width:58px;height:58px}
+  #evb{left:6px;bottom:auto;top:112px;padding:6px 8px;font-size:9px}
+  #btrRhythmScan{left:6px;top:150px;width:120px;padding:6px}
+  #btrDroneHUD{right:5px;bottom:65px;width:180px;max-height:55dvh}
+}
+@media(max-height:520px){
+  #releaseMenu .rm-card{max-height:calc(100dvh - 12px);padding:14px}
+  #win{max-height:calc(100dvh - 12px)}
+  .btr-pause-card{max-height:calc(100dvh - 12px);overflow:auto;padding:16px}
+}
